@@ -14,6 +14,7 @@ import { WizardScreen, footKey, type Foot } from './SetupShell.tsx';
 import { serverText, useT, useTN } from './i18n.ts';
 import { pastedJoin } from './joinpaste.ts';
 import { ProviderLogo } from './providerlogos.tsx';
+import { savedProvider, saveProvider } from './setupprovider.ts';
 import { helpPrompt } from './setupprompt.ts';
 import { isTyping } from './typing.ts';
 import { RENT, KEY_SETUP, company, recommendedHost, inEurope, type Answers, type Ctx, type Flow, type ScreenId } from './setupflow.ts';
@@ -93,7 +94,7 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, warn, setWarn, 
   const [where, setWhere] = useState<NonNullable<Answers['where']>>(a.where && a.where !== 'local' ? a.where : 'rent');
   // "I already have a server" on the first screen: open when the person came back from one of its two ways.
   const [ownOpen, setOwnOpen] = useState(a.where === 'own' || a.where === 'invite');
-  const [host, setHost] = useState<string>(a.host ?? preset?.provider ?? (canRent ? REC_HOST : 'other'));
+  const [host, setHost] = useState<string>(a.host ?? preset?.provider ?? (canRent ? savedProvider(REC_HOST) : 'other'));
   const [other, setOther] = useState<string>(a.other ?? 'lightsail');
   const [code, setCode] = useState('');
   const [joinErr, setJoinErr] = useState('');
@@ -360,6 +361,10 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, warn, setWarn, 
   } else if (at === 'host') {
     const list = [...(canRent ? HOSTS_SHOWN.map((h) => h.id) : []), 'other'];
     const pick = list.includes(host) ? host : list[0];
+    const pickHost = (id: string) => {
+      setHost(id);
+      saveProvider(id);
+    };
     screen = {
       mascot: tr('Any of these works. The first one fits you best.'),
       title: tr('Which hosting company should run your server?'),
@@ -378,16 +383,16 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, warn, setWarn, 
         <div className="tour-uses stack wz-hosts" role="radiogroup" aria-label={tr('Hosting company')}>
           {canRent &&
             HOSTS_SHOWN.map((h, i) => (
-              <TourChoice key={h.id} on={pick === h.id} k={String(i + 1)} title={h.name} icon={<ProviderLogo id={h.id} />} badge={h.id === REC_HOST ? <span className="wz-rec-badge">{tr('Recommended')}</span> : undefined} className="tw-prov-item" onPick={() => setHost(h.id)}>
+              <TourChoice key={h.id} on={pick === h.id} k={String(i + 1)} title={h.name} icon={<ProviderLogo id={h.id} />} badge={h.id === REC_HOST ? <span className="wz-rec-badge">{tr('Recommended')}</span> : undefined} className="tw-prov-item" onPick={() => pickHost(h.id)}>
                 {h.id === 'hetzner' && !inEurope(TZ) ? tr('Lowest price in Europe, but much more expensive outside Europe.') : tr(h.note)}
               </TourChoice>
             ))}
-          <TourChoice on={pick === 'other'} k={String(list.length)} title={tr('Another hosting company')} icon={<ProviderLogo id="other" />} className="tw-prov-item" onPick={() => setHost('other')}>
+          <TourChoice on={pick === 'other'} k={String(list.length)} title={tr('Another hosting company')} icon={<ProviderLogo id="other" />} className="tw-prov-item" onPick={() => pickHost('other')}>
             {tr('AWS, Hostinger, OVHcloud and more, or let a coding agent do it.')}
           </TourChoice>
         </div>
       ),
-      keys: (e) => pickKeys(e, list, pick, setHost),
+      keys: (e) => pickKeys(e, list, pick, pickHost),
     };
   } else if (at === 'host-key') {
     const fromSteps = flow.history[flow.history.length - 1] === 'manual';
